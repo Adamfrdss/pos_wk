@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container mx-auto p-5 font-poppins">
+  <h2 class="text-2xl font-bold mb-6 text-primary">Laporan Order Kasir</h2>
+  <form method="get" class="mb-6 grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
+    <div>
+      <label class="block text-xs mb-1 text-primary font-semibold">Status</label>
+      <select name="status" class="w-full border border-primary rounded px-2 py-1 focus:border-accent focus:ring-2 focus:ring-accent/30 transition">
+        <option value="Completed" {% if status == 'Completed' %}selected{% endif %}>Completed</option>
+        <option value="Cancelled" {% if status == 'Cancelled' %}selected{% endif %}>Cancelled</option>
+      </select>
+    </div>
+    <div>
+      <label class="block text-xs mb-1 text-primary font-semibold">Periode</label>
+      <select name="period" class="w-full border border-primary rounded px-2 py-1 focus:border-accent focus:ring-2 focus:ring-accent/30 transition">
+        <option value="day" {% if period == 'day' %}selected{% endif %}>Hari</option>
+        <option value="month" {% if period == 'month' %}selected{% endif %}>Bulan</option>
+        <option value="year" {% if period == 'year' %}selected{% endif %}>Tahun</option>
+      </select>
+    </div>
+    <div>
+      <label class="block text-xs mb-1 text-primary font-semibold">Tanggal</label>
+      <input type="text" name="date" value="{{ date_str }}" placeholder="YYYY-MM-DD" class="w-full border border-primary rounded px-2 py-1 focus:border-accent focus:ring-2 focus:ring-accent/30 transition" />
+    </div>
+    <div>
+      <label class="block text-xs mb-1 text-primary font-semibold">Search</label>
+      <input type="text" name="search" value="{{ search }}" placeholder="ID/Customer" class="w-full border border-primary rounded px-2 py-1 focus:border-accent focus:ring-2 focus:ring-accent/30 transition" />
+    </div>
+    <div>
+      <button class="w-full btn-secondary py-2 rounded font-bold text-lg shadow-md transition">Filter</button>
+    </div>
+  </form>
+  <div class="mb-4 text-lg font-semibold">Total Pendapatan: <span class="text-accent">Rp{{ total_income|floatformat:0 }}</span></div>
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+    {% for order in orders %}
+    <div class="bg-white rounded-xl shadow-lg p-4 cursor-pointer hover:ring-2 hover:ring-accent transition order-card" onclick="openOrderModal({{ order.id }})" id="order-card-{{ order.id }}">
+      <div class="mb-2 flex justify-between items-center">
+        <span class="font-semibold text-secondary">{{ order.customer_name|default:'-' }}</span>
+        <span class="text-xs px-2 py-1 rounded bg-secondary text-white">{{ order.table.table_number|default:'Takeaway' }}</span>
+      </div>
+      <div class="text-secondary text-sm mb-2">Order ID: #{{ order.id }}</div>
+      <div class="font-bold text-lg text-accent mb-2">Rp {{ order.total_price|floatformat:0 }}</div>
+      <div class="text-xs text-secondary/60">Kasir: {{ order.kasir.username|default:'-' }}</div>
+    </div>
+    {% empty %}
+    <div class="col-span-3 text-center text-primary/60">No orders found.</div>
+    {% endfor %}
+  </div>
+  <!-- Modal Detail Order (reuse dari order_list) -->
+<div id="orderModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 hidden transition-opacity duration-300">
+  <div class="bg-white rounded-xl shadow-2xl p-6 w-full max-w-lg relative animate-fadeInUp flex flex-col">
+    
+    <!-- Tombol Close -->
+    <button onclick="closeOrderModal()" class="absolute top-2 right-2 text-secondary hover:text-accent text-2xl transition-all">
+      &times;
+    </button>
+
+    <!-- Header Modal -->
+    <h3 class="text-lg font-bold text-primary mb-4 text-center">Detail Order</h3>
+
+    <!-- Konten Order -->
+    <div id="modalContent"></div>
+
+    <!-- Footer dengan Tombol -->
+    <div class="flex justify-end gap-4 mt-6">
+      <button onclick="closeOrderModal()" class="px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300 transition-all">
+        Tutup
+      </button>
+    </div>
+  </div>
+</div>
+</div>
+<script>
+  let currentOrderId = null;
+  function openOrderModal(orderId) {
+    currentOrderId = orderId;
+    fetch(`/order-list/?order_id=${orderId}`)
+      .then(res => res.json())
+      .then(data => {
+        const order = data.order;
+        let itemsHtml = '';
+        order.items.forEach(item => {
+          itemsHtml += `<li class='flex justify-between mb-1'><span>${item.product_name} x${item.quantity}</span><span>Rp${item.price.toLocaleString()}</span></li>`;
+        });
+        document.getElementById('modalContent').innerHTML = `
+          <div class='mb-2'><b>Customer:</b> ${order.customer_name}</div>
+          <div class='mb-2'><b>Meja:</b> ${order.table || 'Takeaway'}</div>
+          <div class='mb-2'><b>Total:</b> Rp${order.total_price.toLocaleString()}</div>
+          <div class='mb-2'><b>Pembayaran:</b> ${order.payment_method}</div>
+          <div class='mb-2'><b>Kasir:</b> ${order.kasir}</div>
+          <div class='mb-2'><b>Items:</b><ul class='ml-4 mt-1'>${itemsHtml}</ul></div>
+        `;
+        document.getElementById('orderModal').classList.remove('hidden');
+      });
+  }
+  function closeOrderModal() {
+    document.getElementById('orderModal').classList.add('hidden');
+    currentOrderId = null;
+  }
+</script>
+{% endblock %}
